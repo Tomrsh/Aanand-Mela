@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aanand Mela 2026 | HQ Studio</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        body { background: #020617; color: white; font-family: sans-serif; margin: 0; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; padding: 20px; }
+        
+        /* Photo Card Style */
+        .photo-card { background: #1e293b; border-radius: 15px; overflow: hidden; position: relative; border: 1px solid #334155; }
+        .template-img { width: 100%; height: 200px; object-fit: cover; filter: blur(5px); opacity: 0.7; transition: 0.3s; }
+        .photo-card:hover .template-img { filter: blur(0); opacity: 1; }
+        
+        .dl-bar { position: absolute; bottom: 0; width: 100%; background: rgba(0,0,0,0.7); padding: 10px; text-align: center; }
+        .btn-hq { background: #10b981; color: white; border: none; padding: 5px 15px; border-radius: 5px; cursor: pointer; font-size: 12px; }
+
+        /* Face Scanner */
+        #face-lock { position: fixed; inset: 0; background: #020617; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        video { width: 260px; height: 260px; border-radius: 50%; border: 4px solid #10b981; object-fit: cover; }
+    </style>
+</head>
+<body>
+
+<div id="face-lock">
+    <video id="v" autoplay muted></video>
+    <h3 id="m">Face Identity Verification...</h3>
+</div>
+
+<header style="text-align:center; padding: 30px;">
+    <h1>GHSS TITIRGAON MELA 2026</h1>
+    <p>Original High-Quality Photos</p>
+</header>
+
+<div class="grid" id="gallery"></div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, onChildAdded } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+    apiKey: "AIzaSyAb7V8Xxg5rUYi8UKChEd3rR5dglJ6bLhU",
+    authDomain: "t2-storage-4e5ca.firebaseapp.com",
+    databaseURL: "https://t2-storage-4e5ca-default-rtdb.firebaseio.com",
+    projectId: "t2-storage-4e5ca",
+    storageBucket: "t2-storage-4e5ca.firebasestorage.app",
+    messagingSenderId: "667143720466",
+    appId: "1:667143720466:web:c8bfe23f3935d3c7e052cb",
+    measurementId: "G-K2KPMMC5C6"
+};
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // 1. Face Entry (Wait for detect)
+    async function startLock() {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        document.getElementById('v').srcObject = stream;
+        await faceapi.nets.tinyFaceDetector.loadFromUri('https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights');
+        
+        const itv = setInterval(async () => {
+            const res = await faceapi.detectAllFaces(document.getElementById('v'), new faceapi.TinyFaceDetectorOptions());
+            if(res.length > 0) {
+                document.getElementById('m').innerText = "Access Granted!";
+                clearInterval(itv);
+                setTimeout(() => document.getElementById('face-lock').style.display='none', 1000);
+            }
+        }, 1000);
+    }
+    startLock();
+
+    // 2. Load Gallery (Templates Only)
+    onChildAdded(ref(db, 'mela_hq'), (snap) => {
+        const data = snap.val();
+        const card = document.createElement('div');
+        card.className = 'photo-card';
+        card.innerHTML = `
+            <img src="${data.preview}" class="template-img">
+            <div class="dl-bar">
+                <button class="btn-hq" onclick="downloadHQ('${data.original}', '${data.name}')">Download Original HQ</button>
+            </div>
+        `;
+        document.getElementById('gallery').prepend(card);
+    });
+
+    // 3. Download Logic (Original HQ Fetch)
+    window.downloadHQ = (base64, name) => {
+        const link = document.createElement('a');
+        link.href = base64;
+        link.download = "HQ_" + name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+</script>
+</body>
+</html>
