@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete Photos | Admin Control</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root { --danger: #ef4444; --bg: #0f172a; }
+        body { font-family: 'Outfit', sans-serif; background: var(--bg); color: white; margin: 0; padding: 20px; }
+        .controls { position: sticky; top: 0; background: #1e293b; padding: 20px; border-radius: 15px; z-index: 100; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; }
+        
+        .photo-item { position: relative; border-radius: 10px; overflow: hidden; border: 2px solid transparent; cursor: pointer; transition: 0.2s; }
+        .photo-item.selected { border-color: var(--danger); transform: scale(0.95); }
+        .photo-item img { width: 100%; aspect-ratio: 1/1; object-fit: cover; opacity: 0.8; }
+        .photo-item.selected img { opacity: 1; filter: grayscale(80%); }
+
+        /* Checkbox overlay */
+        .check-box { position: absolute; top: 10px; left: 10px; width: 20px; height: 20px; background: white; border-radius: 4px; border: 2px solid var(--danger); }
+        .selected .check-box { background: var(--danger); }
+
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; }
+        .btn-del { background: var(--danger); color: white; }
+        .btn-select { background: #3b82f6; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="controls">
+    <div>
+        <h2 style="margin:0">Photo Manager</h2>
+        <p id="counter" style="margin:0; font-size:14px; color:#94a3b8;">0 Photos selected</p>
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <button class="btn btn-select" onclick="toggleSelectAll()">Select All</button>
+        <button class="btn btn-del" id="delBtn" onclick="deleteSelected()">DELETE SELECTED</button>
+    </div>
+</div>
+
+<div class="grid" id="manageGallery">
+    </div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, onValue, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+    apiKey: "AIzaSyAb7V8Xxg5rUYi8UKChEd3rR5dglJ6bLhU",
+    authDomain: "t2-storage-4e5ca.firebaseapp.com",
+    databaseURL: "https://t2-storage-4e5ca-default-rtdb.firebaseio.com",
+    projectId: "t2-storage-4e5ca",
+    storageBucket: "t2-storage-4e5ca.firebasestorage.app",
+    messagingSenderId: "667143720466",
+    appId: "1:667143720466:web:c8bfe23f3935d3c7e052cb",
+    measurementId: "G-K2KPMMC5C6"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    let selectedKeys = [];
+    let allKeys = [];
+
+    // 1. Fetch Photos from DB
+    const galleryRef = ref(db, 'mela_hq');
+    onValue(galleryRef, (snapshot) => {
+        const data = snapshot.val();
+        const galleryDiv = document.getElementById('manageGallery');
+        galleryDiv.innerHTML = "";
+        allKeys = [];
+
+        if (data) {
+            Object.keys(data).forEach(key => {
+                allKeys.push(key);
+                const item = document.createElement('div');
+                item.className = 'photo-item';
+                item.id = key;
+                item.onclick = () => toggleSelection(key);
+                item.innerHTML = `
+                    <div class="check-box"></div>
+                    <img src="${data[key].preview}">
+                `;
+                galleryDiv.appendChild(item);
+            });
+        }
+    });
+
+    // 2. Selection Logic
+    window.toggleSelection = (key) => {
+        const el = document.getElementById(key);
+        if (selectedKeys.includes(key)) {
+            selectedKeys = selectedKeys.filter(k => k !== key);
+            el.classList.remove('selected');
+        } else {
+            selectedKeys.push(key);
+            el.classList.add('selected');
+        }
+        updateUI();
+    };
+
+    window.toggleSelectAll = () => {
+        if (selectedKeys.length === allKeys.length) {
+            selectedKeys = [];
+            document.querySelectorAll('.photo-item').forEach(el => el.classList.remove('selected'));
+        } else {
+            selectedKeys = [...allKeys];
+            document.querySelectorAll('.photo-item').forEach(el => el.classList.add('selected'));
+        }
+        updateUI();
+    };
+
+    function updateUI() {
+        document.getElementById('counter').innerText = `${selectedKeys.length} Photos selected`;
+    }
+
+    // 3. Multi-Delete Function
+    window.deleteSelected = async () => {
+        if (selectedKeys.length === 0) return Swal.fire('Error', 'Pehle photos select karein!', 'error');
+
+        const result = await Swal.fire({
+            title: 'Kya aap sure hain?',
+            text: `${selectedKeys.length} photos permanent delete ho jayengi!`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'Haan, Delete kar do!'
+        });
+
+        if (result.isConfirmed) {
+            const delBtn = document.getElementById('delBtn');
+            delBtn.disabled = true;
+            delBtn.innerText = "Deleting...";
+
+            try {
+                // Har selected key ko loop karke delete karna
+                const promises = selectedKeys.map(key => remove(ref(db, `mela_hq/${key}`)));
+                await Promise.all(promises);
+                
+                selectedKeys = [];
+                updateUI();
+                Swal.fire('Deleted!', 'Photos database se saaf ho gayi hain.', 'success');
+            } catch (err) {
+                Swal.fire('Error', err.message, 'error');
+            } finally {
+                delBtn.disabled = false;
+                delBtn.innerText = "DELETE SELECTED";
+            }
+        }
+    };
+</script>
+</body>
+</html>
